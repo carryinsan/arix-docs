@@ -1,16 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { parseCsv, normalizeText, chunkText, detectSignature, imageMetadata, executeTool, TOOL_CATALOG } from '../src/tools.js';
+import zlib from 'node:zlib';
+import { Readable } from 'node:stream';
+import {
+  parseCsv, normalizeText, chunkText, detectSignature, imageMetadata,
+  executeTool, TOOL_CATALOG, markdownStructure, parseEml
+} from '../src/tools.js';
+import { redisConfigured } from '../src/redis.js';
+import apiHandler from '../api/[...path].js';
 
-test('catalogue exposes every document capability from the supplied section', () => {
+function mockReqRes({ method = 'GET', url = '/api/v1/health', headers = {}, body = null, query = undefined } = {}) {
+  const payload = body === null ? Buffer.alloc(0) : Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  const req = Readable.from(payload.length ? [payload] : []);
+  req.method = method;
+  req.url = url;
+  req.headers = headers;
+  req.socket = { remoteAddress: '127.0.0.1' };
+  if (query !== undefined) req.query = query;
+
+  const resHeaders = {};
+  let resBody = '';
+  const res = {
+    statusCode: 200,
+    headersSent: false,
+    setHeader(k, v) { resHeaders[k.toLowerCase()] = v; },
+    getHeader(k) { return resHeaders[k.toLowerCase()]; },
+    end(chunk = '') {
+      this.headersSent = true;
+      resBody += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
+    }
+  };
+  return {
+    req,
+    res,
+    getStatus: () => res.statusCode,
+    getHeaders: () => resHeaders,
+    getJson: () => (resBody ? JSON.parse(resBody) : null)
+  };
+}
+
+test('Upstash Redis is pre-configured with hardcoded credentials', () => {
+  assert.equal(redisConfigured(), true);
+});
+
+test('catalogue exposes every document capability', () => {
   assert.equal(TOOL_CATALOG.length, 21);
   assert.equal(new Set(TOOL_CATALOG.map(t => t.id)).size, 21);
 });
 
-test('CSV parser handles quoted commas, escaped quotes and newlines', () => {
-  const parsed = parseCsv('name,note\n"Arix, Doc","said ""hello"""\n"two\nlines",ok');
+test('CSV parser handles BOM, quoted commas, escaped quotes and newlines', () => {
+  const parsed = parseCsv('\uFEFFname,note\n"Arix, Doc","said ""hello"""\n"two\nlines",ok');
   assert.equal(parsed.rowCount, 3);
+  assert.deepEqual(parsed.rows[0], ['name', 'note']);
   assert.deepEqual(parsed.rows[1], ['Arix, Doc', 'said "hello"']);
   assert.deepEqual(parsed.rows[2], ['two\nlines', 'ok']);
 });
@@ -26,7 +68,7 @@ test('normalizer cleans Unicode, zero-width and excess whitespace', () => {
   assert.equal(normalized, 'A B\n\nC');
 });
 
-test('chunker honours chunk size and overlap while preserving source text', () => {
+test('chunker honours chunk size, overlap and handles invalid NaN options safely', () => {
   const source = ('paragraph words '.repeat(120)).trim();
   const result = chunkText(source, { maxChars: 400, overlapChars: 40 });
   assert.ok(result.chunkCount > 1);
@@ -34,23 +76,71 @@ test('chunker honours chunk size and overlap while preserving source text', () =
   assert.ok(result.chunks.every(c => c.text.length <= 400));
   assert.ok(result.chunks[1].start < result.chunks[0].end);
   assert.equal(result.totalCharacters, source.length);
+
+  const safe = chunkText(source, { maxChars: 'invalid', overlapChars: 'bad' });
+  assert.ok(safe.chunkCount >= 1);
+  assert.equal(safe.totalCharacters, source.length);
+});
+
+test('markdown reader ignores # comments inside fenced code blocks', () => {
+  const md = '# Real Heading\n\n```python\n# not a heading\nprint("hi")\n```\n\n## Second Heading';
+  const parsed = markdownStructure(md);
+  assert.equal(parsed.headings.length, 2);
+  assert.equal(parsed.headings[0].text, 'Real Heading');
+  assert.equal(parsed.headings[1].text, 'Second Heading');
+  assert.equal(parsed.codeBlocks.length, 1);
+});
+
+test('EML parser decodes UTF-8 quoted-printable and omits raw binary attachment text', () => {
+  const raw = [
+    'From: alice@example.com',
+    'Subject: Test',
+    'Content-Type: multipart/mixed; boundary="BOUND"',
+    '',
+    '--BOUND',
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: quoted-printable',
+    '',
+    'Caf=C3=A9',
+    '--BOUND',
+    'Content-Type: application/pdf',
+    'Content-Disposition: attachment; filename="doc.pdf"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from('%PDF-1.7').toString('base64'),
+    '--BOUND--'
+  ].join('\r\n');
+  const parsed = parseEml(raw);
+  assert.equal(parsed.text, 'Café');
+  assert.equal(parsed.attachments.length, 1);
+  assert.equal(parsed.attachments[0].filename, 'doc.pdf');
+  assert.equal(parsed.attachments[0].sizeBytes, 8);
 });
 
 test('signature detector recognises common binary formats', () => {
   assert.equal(detectSignature(Buffer.from('%PDF-1.7')).type, 'pdf');
-  assert.equal(detectSignature(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])).type, 'png');
-  assert.equal(detectSignature(Buffer.from([0xff,0xd8,0xff,0xd9])).type, 'jpeg');
+  assert.equal(detectSignature(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])).type, 'png');
+  assert.equal(detectSignature(Buffer.from([0xff, 0xd8, 0xff, 0xd9])).type, 'jpeg');
   assert.equal(detectSignature(Buffer.from('PK\x03\x04', 'binary')).type, 'zip');
 });
 
 test('PNG metadata reader returns dimensions from IHDR', () => {
   const png = Buffer.alloc(24);
-  Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]).copy(png, 0);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
   png.writeUInt32BE(640, 16); png.writeUInt32BE(480, 20);
   const meta = imageMetadata(png);
   assert.equal(meta.width, 640);
   assert.equal(meta.height, 480);
-  assert.ok(Math.abs(meta.aspectRatio - (640/480)) < 0.00001);
+  assert.ok(Math.abs(meta.aspectRatio - (640 / 480)) < 0.00001);
+});
+
+test('archive extractor handles standalone GZIP files cleanly', async () => {
+  const gz = zlib.gzipSync(Buffer.from('hello gzip world'));
+  const res = await executeTool('archive-extractor', { filename: 'note.txt.gz', bytes: gz });
+  assert.equal(res.format, 'gzip');
+  assert.equal(res.totalFiles, 1);
+  assert.equal(res.files[0].path, 'note.txt');
+  assert.equal(Buffer.from(res.files[0].dataBase64, 'base64').toString('utf8'), 'hello gzip world');
 });
 
 test('JSON reader rejects invalid JSON and parses valid JSON through the public executor', async () => {
@@ -63,4 +153,38 @@ test('checksum tool calculates real SHA-256 digests', async () => {
   const content = Buffer.from('arix-doc-test');
   const result = await executeTool('checksum-generator', { bytes: content }, { algorithm: 'sha256' });
   assert.equal(result.checksum, crypto.createHash('sha256').update(content).digest('hex'));
+});
+
+test('API handler resolves routes without req.query, handles playground, and rejects malformed JSON bodies', async () => {
+  const health = mockReqRes({ method: 'GET', url: '/api/v1/health/' });
+  await apiHandler(health.req, health.res);
+  assert.equal(health.getStatus(), 200);
+  assert.equal(health.getJson().redis, 'configured');
+
+  const pg = mockReqRes({
+    method: 'POST',
+    url: '/api/v1/playground',
+    body: { tool: 'json-reader', input: { text: '{"ok":true}' } }
+  });
+  await apiHandler(pg.req, pg.res);
+  assert.equal(pg.getStatus(), 200);
+  assert.equal(pg.getJson().result.data.ok, true);
+
+  const badBody = mockReqRes({
+    method: 'POST',
+    url: '/api/v1/playground',
+    body: 'null'
+  });
+  await apiHandler(badBody.req, badBody.res);
+  assert.equal(badBody.getStatus(), 400);
+  assert.equal(badBody.getJson().error.code, 'INVALID_JSON_BODY');
+
+  const badOpts = mockReqRes({
+    method: 'POST',
+    url: '/api/v1/playground',
+    body: { tool: 'text-normalizer', input: { text: 'hi' }, options: 'not-an-object' }
+  });
+  await apiHandler(badOpts.req, badOpts.res);
+  assert.equal(badOpts.getStatus(), 400);
+  assert.equal(badOpts.getJson().error.code, 'INVALID_OPTIONS');
 });

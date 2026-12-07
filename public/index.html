@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="Arix-Doc — AI-first document ingestion, parsing, OCR and preprocessing API.">
+  <title>Arix-Doc — Document Intelligence Infrastructure</title>
+  <style>
+    :root{--bg:#f7f8fc;--panel:#fff;--ink:#172033;--muted:#68758b;--line:#e6eaf1;--blue:#315cf5;--blue2:#244bd2;--soft:#eef2ff;--green:#16845b;--red:#bd3b50;--shadow:0 14px 38px rgba(20,35,70,.07);--radius:18px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 75% -10%,#edf1ff 0,transparent 34%),var(--bg);color:var(--ink);font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:var(--blue);text-decoration:none}.shell{max-width:1320px;margin:0 auto;padding:0 28px}.topbar{height:76px;border-bottom:1px solid rgba(220,226,238,.8);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(249,250,253,.84);backdrop-filter:blur(18px);z-index:10}.brand{display:flex;align-items:center;gap:12px;font-weight:760;font-size:17px;letter-spacing:-.4px}.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#5276ff,#273fc2);display:grid;place-items:center;color:white;font-weight:850;box-shadow:0 7px 16px #315cf533}.brand small{display:block;color:var(--muted);font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;margin-top:-2px}.nav{display:flex;gap:8px;align-items:center}.nav button{background:none;border:0;color:#56627a;padding:10px 13px;border-radius:10px;font-weight:650}.nav button.active,.nav button:hover{background:#edf1ff;color:#2f55e9}.status{display:flex;align-items:center;gap:7px;color:#69758a;font-size:12px}.dot{width:7px;height:7px;background:#e0a33b;border-radius:50%}.dot.ok{background:#20a675}.hero{padding:52px 0 30px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px}.eyebrow{color:var(--blue);font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}.hero h1{font-size:clamp(32px,4vw,48px);line-height:1.08;letter-spacing:-2px;margin:12px 0 14px;max-width:700px}.hero p{max-width:650px;color:var(--muted);font-size:15px;margin:0}.hero-note{border:1px solid #dce4ff;background:#f2f5ff;border-radius:14px;padding:13px 16px;color:#435580;max-width:250px;font-size:12px}.hero-note strong{display:block;color:#253d94;font-size:13px;margin-bottom:3px}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;padding-bottom:70px}.sidebar,.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.sidebar{padding:17px;height:max-content;position:sticky;top:96px}.side-label{padding:8px 10px 11px;font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:#9aa4b4;font-weight:800}.side-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:11px;color:#657187;font-weight:650;cursor:pointer;margin:2px 0}.side-item:hover,.side-item.active{background:#eff2ff;color:#2f54df}.side-icon{width:25px;height:25px;border-radius:8px;background:#f0f2f7;display:grid;place-items:center;font-size:12px}.side-item.active .side-icon{background:#dfe6ff;color:#315cf5}.side-divider{height:1px;background:var(--line);margin:12px 2px}.side-foot{font-size:11px;color:#8993a5;padding:13px 10px 3px}.main{min-width:0}.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);padding:0 22px}.tab{border:0;background:none;padding:16px 12px 13px;color:#778297;font-weight:700;border-bottom:2px solid transparent}.tab.active{color:#2c52e5;border-color:#315cf5}.panel{overflow:hidden}.workspace{padding:23px}.section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:18px}.section-head h2{font-size:19px;letter-spacing:-.5px;margin:0 0 3px}.section-head p{color:var(--muted);margin:0;font-size:12px}.pill{font-size:10px;font-weight:800;border-radius:30px;padding:5px 9px;background:#edf8f3;color:#19835c;letter-spacing:.3px}.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:17px}.field{margin-bottom:14px}.field label{display:block;font-size:11px;color:#59667d;font-weight:750;margin-bottom:7px}.input,select,textarea{width:100%;border:1px solid #dfe4ed;background:#fbfcfe;color:#253047;border-radius:10px;padding:11px 12px;outline:none;transition:.15s}.input:focus,select:focus,textarea:focus{border-color:#7891ff;box-shadow:0 0 0 3px #315cf515}textarea{resize:vertical;min-height:180px;line-height:1.55;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.drop{border:1px dashed #b9c6e7;border-radius:14px;background:#fafbff;padding:22px;text-align:center;transition:.15s}.drop.drag{border-color:var(--blue);background:#f0f4ff}.drop strong{display:block;font-size:13px}.drop span{font-size:11px;color:var(--muted)}.drop input{display:none}.file-btn{display:inline-flex;margin-top:12px;background:#eff2ff;color:#3156e8;padding:8px 12px;border-radius:8px;font-weight:750;font-size:11px}.file-meta{font-size:11px;color:#4d648f;margin-top:8px;overflow-wrap:anywhere}.subtle{font-size:11px;color:#8993a5}.btn{border:0;border-radius:10px;padding:11px 16px;font-size:12px;font-weight:800;transition:.15s}.btn-primary{background:linear-gradient(135deg,#3d66ff,#294bd4);color:white;box-shadow:0 7px 16px #315cf526}.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 20px #315cf533}.btn-secondary{background:#eef1f7;color:#44516a}.btn-ghost{background:transparent;color:#53617a;border:1px solid var(--line)}.btn:disabled{opacity:.55;cursor:wait}.actions{display:flex;align-items:center;gap:9px;margin-top:14px}.result{margin-top:19px;border:1px solid var(--line);border-radius:14px;overflow:hidden}.result-head{background:#f9faff;padding:10px 13px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}.result-head strong{font-size:11px}.result pre{padding:15px;margin:0;max-height:440px;overflow:auto;font-size:11px;line-height:1.55;background:#fcfdff;white-space:pre-wrap;overflow-wrap:anywhere}.empty{padding:30px;text-align:center;color:#929bad;font-size:12px}.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tool-card{border:1px solid var(--line);border-radius:12px;padding:13px;text-align:left;background:#fff;cursor:pointer}.tool-card:hover{border-color:#b9c8ff;background:#fafbff}.tool-card strong{display:block;font-size:12px;margin-bottom:3px}.tool-card span{font-size:10px;color:var(--muted);line-height:1.4;display:block}.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.metric{border:1px solid var(--line);background:#fbfcff;border-radius:13px;padding:15px}.metric span{display:block;color:#8b96a8;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.8px}.metric strong{display:block;font-size:24px;letter-spacing:-1px;margin-top:6px}.metric small{color:#78849a;font-size:10px}.key-box{background:#f7f9ff;border:1px solid #dfe6ff;border-radius:12px;padding:14px}.key-value{font-family:ui-monospace,monospace;overflow-wrap:anywhere;font-size:12px;color:#2745b5;margin:8px 0}.callout{border-left:3px solid #7e98ff;background:#f6f8ff;padding:11px 13px;color:#687694;border-radius:0 9px 9px 0;font-size:11px;margin:14px 0}.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f2f4f8;padding:2px 5px;border-radius:5px;font-size:11px}.hidden{display:none!important}.docs-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.doc-card{border:1px solid var(--line);border-radius:12px;padding:15px}.doc-card h3{font-size:13px;margin:0 0 7px}.doc-card p{margin:0;color:var(--muted);font-size:11px}.doc-card pre{font-size:10px;white-space:pre-wrap;background:#f7f8fb;padding:10px;border-radius:8px;overflow:auto;margin:10px 0 0}.footer{padding:25px 0 38px;color:#a0a8b6;font-size:11px;display:flex;justify-content:space-between;border-top:1px solid var(--line)}.notice{font-size:11px;color:#758198}.toast{position:fixed;bottom:22px;right:22px;padding:12px 16px;background:#172033;color:#fff;border-radius:11px;box-shadow:var(--shadow);z-index:50;font-size:12px;max-width:340px}.toast.error{background:#a83348}
+    @media(max-width:950px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;overflow:auto;gap:5px;padding:9px}.side-label,.side-divider,.side-foot{display:none}.side-item{white-space:nowrap;margin:0}.side-icon{display:none}.hero{align-items:flex-start;flex-direction:column}.hero-note{max-width:none}.grid2{grid-template-columns:1fr}}
+    @media(max-width:620px){.shell{padding:0 14px}.topbar{height:64px}.nav button{padding:8px;font-size:11px}.status{display:none}.hero{padding:35px 0 20px}.hero h1{font-size:34px}.workspace{padding:16px}.tabs{padding:0 12px}.tab{padding:14px 8px;font-size:11px}.tool-grid,.docs-grid{grid-template-columns:1fr}.metric-grid{grid-template-columns:1fr 1fr}.footer{gap:12px;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell" style="display:flex;width:100%;align-items:center;justify-content:space-between">
+      <div class="brand"><div class="logo">A</div><div>arix<span style="color:#315cf5">.</span>doc<small>document intelligence infrastructure</small></div></div>
+      <nav class="nav"><button class="active" data-nav="playground">Playground</button><button data-nav="developers">Developers</button><button data-nav="docs">API Docs</button></nav>
+      <div class="status"><i class="dot" id="health-dot"></i><span id="health-label">Checking service</span></div>
+    </div>
+  </header>
+  <div class="shell">
+    <section class="hero"><div><div class="eyebrow">ARIX DOCUMENT PROCESSING LAYER</div><h1>Turn files into <span style="color:#315cf5">AI-ready context.</span></h1><p>One developer-first API for document parsing, layout extraction, OCR, tables, metadata, safe archive handling and context chunking. No third-party API keys required.</p></div><div class="hero-note"><strong>Built for AI pipelines</strong>Structured JSON responses · stateless processing · Redis-backed developer usage · resumable uploads</div></section>
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="side-label">Workspace</div>
+        <div class="side-item active" data-view="playground"><span class="side-icon">⌘</span>Playground</div>
+        <div class="side-item" data-view="tools"><span class="side-icon">▦</span>Tool catalogue</div>
+        <div class="side-divider"></div>
+        <div class="side-label">Developer</div>
+        <div class="side-item" data-view="developers"><span class="side-icon">⌘</span>API keys & usage</div>
+        <div class="side-item" data-view="docs"><span class="side-icon">↗</span>API reference</div>
+        <div class="side-foot">Arix-Doc v1.0 · Node.js runtime</div>
+      </aside>
+      <main class="main">
+        <section class="panel" id="view-playground">
+          <div class="tabs"><button class="tab active" data-tab="run">Run a tool</button><button class="tab" data-tab="catalogue">All tools</button></div>
+          <div class="workspace" id="tab-run">
+            <div class="section-head"><div><h2>Document playground</h2><p>Test the processing engine without creating an API key.</p></div><span class="pill">FREE PLAYGROUND</span></div>
+            <div class="grid2">
+              <div>
+                <div class="field"><label for="tool-select">PROCESSOR</label><select id="tool-select"></select></div>
+                <div class="field"><label>INPUT FILE</label><div class="drop" id="drop-zone"><strong>Drop a file here</strong><span>PDF, DOCX, XLSX, PPTX, CSV, JSON, XML, EML, EPUB, ZIP, images and more</span><br><label class="file-btn" for="file-input">Choose file</label><input id="file-input" type="file"><div class="file-meta" id="file-meta">No file selected · direct playground limit 2.8 MB</div></div></div>
+                <div class="field"><label for="text-input">OR PASTE TEXT / STRUCTURED CONTENT</label><textarea id="text-input" placeholder="Paste text, CSV, JSON, XML or Markdown here. File input takes priority when selected."></textarea></div>
+              </div>
+              <div>
+                <div class="field"><label for="options-input">OPTIONS (JSON)</label><textarea id="options-input" style="min-height:120px" spellcheck="false">{}</textarea><div class="subtle">Examples: {"page":1,"scale":1.5}, {"language":"eng"}, {"maxTokens":900,"overlapChars":120}</div></div>
+                <div class="callout"><strong>Privacy:</strong> file contents are processed in memory and are not saved as documents. Developer usage records contain counts and byte totals, not document text.</div>
+                <div class="actions"><button class="btn btn-primary" id="run-btn">Run processor <span aria-hidden="true">→</span></button><button class="btn btn-secondary" id="clear-btn">Clear</button></div>
+                <p class="notice" style="margin-top:10px">No API key or daily playground quota. A basic per-minute burst guard protects the free deployment.</p>
+              </div>
+            </div>
+            <div class="result" id="result-box"><div class="result-head"><strong>RESPONSE</strong><span class="subtle" id="result-meta">Awaiting request</span></div><div class="empty" id="result-empty">Choose a processor and provide input to see structured output here.</div><pre class="hidden" id="result-output"></pre></div>
+          </div>
+          <div class="workspace hidden" id="tab-catalogue"><div class="section-head"><div><h2>Available processors</h2><p>All 21 document intelligence processors are ready to test and call via API.</p></div><span class="pill">21 PROCESSORS</span></div><div class="tool-grid" id="tool-grid"></div></div>
+        </section>
+        <section class="panel hidden" id="view-tools"><div class="workspace"><div class="section-head"><div><h2>Tool catalogue</h2><p>Choose a capability to load it in the playground.</p></div><span class="pill">API READY</span></div><div class="tool-grid" id="tool-grid-secondary"></div></div></section>
+        <section class="panel hidden" id="view-developers"><div class="workspace"><div class="section-head"><div><h2>Developer console</h2><p>Create a free API key and inspect real server-side usage metrics.</p></div><span class="pill">FREE PLAN</span></div>
+          <div id="key-create-panel"><div class="grid2"><div><div class="field"><label for="dev-email">DEVELOPER EMAIL</label><input class="input" id="dev-email" type="email" placeholder="you@company.com" autocomplete="email"></div><div class="field"><label for="app-name">APPLICATION / PROJECT NAME</label><input class="input" id="app-name" placeholder="My AI application" maxlength="80"></div><button class="btn btn-primary" id="create-key-btn">Create free API key →</button><p class="notice" style="margin-top:10px">No credit card required. Instant free API key backed by Upstash Redis.</p></div><div class="key-box"><strong>Free developer limits</strong><div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div style="font-size:23px;font-weight:800">500</div><span class="subtle">requests / day</span></div><div><div style="font-size:23px;font-weight:800">20</div><span class="subtle">requests / minute</span></div><div><div style="font-size:23px;font-weight:800">20 MB</div><span class="subtle">max uploaded file</span></div><div><div style="font-size:23px;font-weight:800">No expiry</div><span class="subtle">key unless revoked</span></div></div></div></div></div>
+          <div id="created-key-panel" class="key-box hidden" style="margin-top:16px"><strong>Your new API key</strong><div class="key-value" id="new-key-value"></div><button class="btn btn-secondary" id="copy-key-btn">Copy API key</button><div class="callout">This key is displayed once. Copy and store it securely. It is not stored in browser local storage unless you choose to save it.</div><button class="btn btn-primary" id="continue-key-btn">Open usage dashboard</button></div>
+          <div class="key-box" style="margin-top:20px"><strong>Already have a key?</strong><div class="field" style="margin:12px 0 8px"><label for="existing-key">API KEY</label><input class="input" id="existing-key" type="password" placeholder="arxdoc_live_…" autocomplete="off"></div><div class="actions"><button class="btn btn-primary" id="load-usage-btn">Load usage</button><button class="btn btn-ghost" id="forget-key-btn">Clear saved key</button></div></div>
+          <div id="usage-panel" class="hidden" style="margin-top:22px"><div class="section-head"><div><h2 id="usage-app">Usage overview</h2><p id="usage-date">Live usage from Upstash Redis.</p></div><span class="pill">SERVER METRICS</span></div><div class="metric-grid"><div class="metric"><span>Requests today</span><strong id="usage-calls">—</strong><small id="usage-limit">of 500 daily</small></div><div class="metric"><span>Successful calls</span><strong id="usage-success">—</strong><small>completed processors</small></div><div class="metric"><span>Errors</span><strong id="usage-errors">—</strong><small>failed processor calls</small></div><div class="metric"><span>Data received</span><strong id="usage-in">—</strong><small>bytes processed today</small></div><div class="metric"><span>Data returned</span><strong id="usage-out">—</strong><small>response bytes today</small></div><div class="metric"><span>Remaining quota</span><strong id="usage-remaining">—</strong><small>resets at 00:00 UTC</small></div></div><div class="result"><div class="result-head"><strong>PROCESSOR USAGE</strong><span class="subtle">UTC day totals</span></div><pre id="usage-breakdown">No processor calls recorded yet.</pre></div></div>
+        </div></section>
+        <section class="panel hidden" id="view-docs"><div class="workspace"><div class="section-head"><div><h2>API reference</h2><p>Connect your app or site to Arix-Doc using its developer API key.</p></div><span class="pill">REST · JSON</span></div><div class="docs-grid"><div class="doc-card"><h3>1. Create an API key</h3><p>Register once from the Developer Console. The raw key is returned only at creation time; SHA-256 hashes are stored in Redis.</p><pre>POST /api/v1/keys
+{
+  "email": "dev@example.com",
+  "appName": "My AI app"
+}</pre></div><div class="doc-card"><h3>2. Execute a processor</h3><p>Send a JSON body and include the API key as a Bearer token.</p><pre>POST /api/v1/execute
+Authorization: Bearer arxdoc_live_…
+{
+  "tool": "pdf-reader",
+  "input": {
+    "filename": "report.pdf",
+    "dataBase64": "JVBERi0x..."
+  }
+}</pre></div><div class="doc-card"><h3>3. Large-file upload</h3><p>Files above the direct request size use a resumable upload. Start a session, PUT raw chunks of up to 256 KB, then complete it with a processor selection.</p><pre>POST /api/v1/uploads/start
+{ "filename":"large.pdf", "totalBytes":12000000 }
+
+PUT /api/v1/uploads/{id}/{part}
+Content-Type: application/octet-stream
+[binary chunk]
+
+POST /api/v1/uploads/{id}/complete
+{ "tool":"pdf-reader" }</pre></div><div class="doc-card"><h3>4. Read real usage</h3><p>Usage is recorded in Upstash Redis by API key, UTC date, processor, bytes in/out and success/error status.</p><pre>GET /api/v1/usage
+Authorization: Bearer arxdoc_live_…
+
+GET /api/v1/tools
+GET /api/v1/health
+GET /api/v1/openapi.json</pre></div></div><div class="callout" style="margin-top:16px">The playground is free and requires no developer key. API-key calls are subject to the published free-tier quotas. No external AI/OCR/search API key is used; OCR language data is downloaded from the public Tesseract data host on first use unless you configure a local language-data path.</div><div class="field" style="margin-top:18px"><label>JAVASCRIPT EXAMPLE</label><pre class="code" style="display:block;white-space:pre-wrap;padding:14px;line-height:1.6">const response = await fetch("/api/v1/execute", {
+  method: "POST",
+  headers: {
+    "Authorization": `Bearer ${ARIX_DOC_API_KEY}`,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    tool: "document-chunker",
+    input: { text: longDocumentText },
+    options: { maxTokens: 900, overlapChars: 120 }
+  })
+});
+const result = await response.json();</pre></div><p class="notice">For browser integrations, keep production API keys on your backend. Do not ship a private key inside a public website bundle.</p></div></section>
+      </main>
+    </div>
+    <footer class="footer"><span>© Arix-Doc · Document intelligence for AI systems</span><span>Stateless processing · Upstash-backed usage · No external API keys</span></footer>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let tools = [];
+  let selectedFile = null;
+  let currentCreatedKey = '';
+  let currentApiKey = '';
+  let toastTimer = null;
+  const views = ['playground', 'tools', 'developers', 'docs'];
+  const tabNames = ['run', 'catalogue'];
+
+  function toast(message, error = false) {
+    const el = $('toast');
+    el.textContent = message;
+    el.className = 'toast' + (error ? ' error' : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+  }
+
+  async function fetchJson(url, opts) {
+    const r = await fetch(url, opts);
+    const text = await r.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : {}; } catch { data = null; }
+    if (!r.ok) {
+      throw new Error(data?.error?.message || `HTTP ${r.status}`);
+    }
+    if (data === null) throw new Error('Invalid JSON response from server.');
+    return data;
+  }
+
+  function setView(view) {
+    views.forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
+    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === view));
+    document.querySelectorAll('[data-nav]').forEach(el => el.classList.toggle('active', el.dataset.nav === view));
+  }
+  function setTab(tab) {
+    tabNames.forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+    document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+  }
+  document.querySelectorAll('[data-view]').forEach(el => el.addEventListener('click', () => setView(el.dataset.view)));
+  document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => setView(el.dataset.nav)));
+  document.querySelectorAll('[data-tab]').forEach(el => el.addEventListener('click', () => setTab(el.dataset.tab)));
+
+  async function loadTools() {
+    try {
+      const data = await fetchJson('/api/v1/tools');
+      tools = data.tools || [];
+      $('tool-select').innerHTML = tools.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+      const markup = tools.map(t => `<button class="tool-card" data-tool="${esc(t.id)}"><strong>${esc(t.name)}</strong><span>${esc(t.description)}</span></button>`).join('');
+      $('tool-grid').innerHTML = markup;
+      $('tool-grid-secondary').innerHTML = markup;
+      document.querySelectorAll('[data-tool]').forEach(el => el.addEventListener('click', () => {
+        $('tool-select').value = el.dataset.tool;
+        setView('playground');
+        setTab('run');
+      }));
+    } catch {
+      toast('Could not load tool catalogue. Check the deployment.', true);
+    }
+  }
+
+  async function checkHealth() {
+    try {
+      const d = await fetchJson('/api/v1/health');
+      $('health-dot').classList.toggle('ok', Boolean(d.ok));
+      $('health-label').textContent = d.redis === 'configured' || d.redis === 'connected'
+        ? 'Service online · Redis ready'
+        : 'Service online · Redis setup required';
+    } catch {
+      $('health-dot').classList.remove('ok');
+      $('health-label').textContent = 'Service unavailable';
+    }
+  }
+
+  $('file-input').addEventListener('change', e => { selectedFile = e.target.files?.[0] || null; showFile(); });
+  function showFile() {
+    $('file-meta').textContent = selectedFile
+      ? `${selectedFile.name} · ${(selectedFile.size / 1024).toFixed(1)} KB · ${selectedFile.type || 'unknown MIME'}`
+      : 'No file selected · direct playground limit 2.8 MB';
+  }
+  const zone = $('drop-zone');
+  ['dragenter', 'dragover'].forEach(n => zone.addEventListener(n, e => { e.preventDefault(); zone.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(n => zone.addEventListener(n, e => { e.preventDefault(); zone.classList.remove('drag'); }));
+  zone.addEventListener('drop', e => { selectedFile = e.dataTransfer?.files?.[0] || null; showFile(); });
+
+  function showResult(data, meta) {
+    $('result-empty').classList.add('hidden');
+    $('result-output').classList.remove('hidden');
+    $('result-output').textContent = JSON.stringify(data, null, 2);
+    $('result-meta').textContent = meta || 'Complete';
+  }
+
+  $('run-btn').addEventListener('click', async () => {
+    const tool = $('tool-select').value;
+    const text = $('text-input').value;
+    if (!tool) { toast('Tools are still loading. Try again in a moment.', true); return; }
+    if (!selectedFile && !text.trim()) { toast('Choose a file or paste text first.', true); return; }
+    let input = {};
+    if (selectedFile) {
+      if (selectedFile.size > 2_800_000) {
+        toast('Playground direct upload is limited to 2.8 MB. Use the API resumable upload for larger files.', true);
+        return;
+      }
+      const b64 = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || '').split(',')[1] || '');
+        fr.onerror = () => reject(new Error('Could not read selected file.'));
+        fr.readAsDataURL(selectedFile);
+      });
+      input = { filename: selectedFile.name, mimeType: selectedFile.type, dataBase64: b64 };
+    } else {
+      input = { text };
+    }
+    let options;
+    try {
+      options = JSON.parse($('options-input').value || '{}');
+      if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error();
+    } catch {
+      toast('Options must be a valid JSON object.', true);
+      return;
+    }
+    const btn = $('run-btn');
+    btn.disabled = true;
+    btn.textContent = 'Processing…';
+    $('result-empty').classList.remove('hidden');
+    $('result-empty').textContent = 'Processing file. Large PDFs and OCR may take longer.';
+    $('result-output').classList.add('hidden');
+    const started = performance.now();
+    try {
+      const data = await fetchJson('/api/v1/playground', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool, input, options })
+      });
+      showResult(data, `${data.durationMs} ms · ${data.tool}`);
+    } catch (e) {
+      showResult({ ok: false, error: e.message }, `Failed · ${(performance.now() - started).toFixed(0)} ms`);
+      toast(e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Run processor <span aria-hidden="true">→</span>';
+    }
+  });
+
+  $('clear-btn').addEventListener('click', () => {
+    selectedFile = null;
+    $('file-input').value = '';
+    $('text-input').value = '';
+    $('options-input').value = '{}';
+    showFile();
+    $('result-output').textContent = '';
+    $('result-output').classList.add('hidden');
+    $('result-empty').classList.remove('hidden');
+    $('result-empty').textContent = 'Choose a processor and provide input to see structured output here.';
+    $('result-meta').textContent = 'Awaiting request';
+  });
+
+  $('create-key-btn').addEventListener('click', async () => {
+    const email = $('dev-email').value.trim();
+    const appName = $('app-name').value.trim();
+    if (!email || !appName) { toast('Enter your email and application name.', true); return; }
+    const btn = $('create-key-btn');
+    btn.disabled = true;
+    btn.textContent = 'Creating key…';
+    try {
+      const d = await fetchJson('/api/v1/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, appName })
+      });
+      currentCreatedKey = d.apiKey;
+      currentApiKey = d.apiKey;
+      $('new-key-value').textContent = d.apiKey;
+      $('created-key-panel').classList.remove('hidden');
+      $('existing-key').value = d.apiKey;
+      toast('API key created. Copy it now; it is only shown once.');
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Create free API key →';
+    }
+  });
+
+  $('copy-key-btn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(currentCreatedKey);
+      toast('API key copied.');
+    } catch {
+      toast('Clipboard access unavailable; select and copy the key manually.', true);
+    }
+  });
+  $('continue-key-btn').addEventListener('click', () => { $('existing-key').value = currentCreatedKey; loadUsage(); });
+  $('load-usage-btn').addEventListener('click', () => { currentApiKey = $('existing-key').value.trim(); loadUsage(); });
+  $('forget-key-btn').addEventListener('click', () => {
+    currentApiKey = '';
+    $('existing-key').value = '';
+    $('usage-panel').classList.add('hidden');
+    toast('Key cleared from this page.');
+  });
+
+  function bytes(n) {
+    n = Number(n || 0);
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1024 / 1024).toFixed(2)} MB`;
+  }
+
+  async function loadUsage() {
+    if (!currentApiKey) { toast('Enter your API key first.', true); return; }
+    try {
+      const d = await fetchJson('/api/v1/usage', { headers: { Authorization: `Bearer ${currentApiKey}` } });
+      const u = d.usage || {};
+      const calls = Number(d.quotaUsed || 0);
+      $('usage-app').textContent = d.developer.appName;
+      $('usage-date').textContent = `Usage recorded for ${d.dateUTC} (UTC)`;
+      $('usage-calls').textContent = calls.toLocaleString();
+      $('usage-limit').textContent = `of ${d.limits.requestsPerDay.toLocaleString()} daily`;
+      $('usage-success').textContent = Number(u.successes || 0).toLocaleString();
+      $('usage-errors').textContent = Number(u.errors || 0).toLocaleString();
+      $('usage-in').textContent = bytes(u.bytesIn);
+      $('usage-out').textContent = bytes(u.bytesOut);
+      $('usage-remaining').textContent = Math.max(0, d.limits.requestsPerDay - calls).toLocaleString();
+      const breakdown = Object.fromEntries(
+        Object.entries(u).filter(([k]) => k.startsWith('tool:')).map(([k, v]) => [k.slice(5), Number(v)])
+      );
+      $('usage-breakdown').textContent = Object.keys(breakdown).length
+        ? JSON.stringify(breakdown, null, 2)
+        : 'No processor calls recorded yet.';
+      $('usage-panel').classList.remove('hidden');
+      toast('Usage loaded from Redis.');
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  loadTools();
+  checkHealth();
+})();
+</script>
+</body>
+</html>
