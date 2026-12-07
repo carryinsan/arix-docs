@@ -15,6 +15,7 @@ const MAX_ARCHIVE_ENTRIES = 250;
 const MAX_ARCHIVE_EXPANDED = 25 * 1024 * 1024;
 const MAX_ARCHIVE_RESPONSE = 2_400_000;
 const textDecoder = new TextDecoder('utf-8', { fatal: false });
+let pdfRuntimePromise;
 
 function ensure(condition, message, status = 400, code = 'INVALID_INPUT') {
   if (!condition) {
@@ -609,26 +610,72 @@ function chunkText(text, opts = {}) {
   };
 }
 
+async function loadPdfRuntime() {
+  if (!pdfRuntimePromise) {
+    pdfRuntimePromise = (async () => {
+      // Keep the canvas import first: PDF.js may inspect these globals while
+      // its module is being initialised in Node.
+      const canvasModule = await import('@napi-rs/canvas');
+
+      // PDF.js needs these browser geometry primitives when it runs in Node.
+      globalThis.DOMMatrix ??= canvasModule.DOMMatrix;
+      globalThis.ImageData ??= canvasModule.ImageData;
+      globalThis.Path2D ??= canvasModule.Path2D;
+
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+
+      // Resolve the worker from the exact installed pdfjs-dist version. Vercel's
+      // file tracer cannot infer this runtime import, so vercel.json explicitly
+      // includes this file in the function bundle.
+      const workerUrl = import.meta.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
+      try {
+        await fs.access(new URL(workerUrl));
+      } catch {
+        const error = new Error('The PDF.js worker is missing from this deployment bundle. Reinstall dependencies and redeploy with the PDF worker included.');
+        error.code = 'PDF_WORKER_UNAVAILABLE';
+        error.status = 503;
+        throw error;
+      }
+      // Import once here as a preflight. PDF.js reuses the module cache when it
+      // initialises its fake worker, so missing/transitively broken worker code
+      // fails during runtime setup rather than halfway through document work.
+      await import(workerUrl);
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+      return pdfjs;
+    })().catch(error => {
+      // Allow a later invocation to retry if a transient module load failed.
+      pdfRuntimePromise = undefined;
+      throw error;
+    });
+  }
+  return pdfRuntimePromise;
+}
+
 async function pdfDocument(buf) {
-  const canvasModule = await import('@napi-rs/canvas');
-  globalThis.DOMMatrix ??= canvasModule.DOMMatrix;
-  globalThis.ImageData ??= canvasModule.ImageData;
-  globalThis.Path2D ??= canvasModule.Path2D;
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const task = pdfjs.getDocument({
-    data: new Uint8Array(buf),
-    useSystemFonts: true,
-    isEvalSupported: false,
-    disableFontFace: true,
-    useWorkerFetch: false,
-    verbosity: 0
-  });
+  let task;
   try {
+    const pdfjs = await loadPdfRuntime();
+    task = pdfjs.getDocument({
+      data: new Uint8Array(buf),
+      useSystemFonts: true,
+      isEvalSupported: false,
+      disableFontFace: true,
+      useWorkerFetch: false,
+      verbosity: 0
+    });
     return await task.promise;
   } catch (e) {
-    const err = new Error(`PDF could not be opened: ${e.message}`);
-    err.status = 400;
-    err.code = 'PDF_PARSE_FAILED';
+    await task?.destroy?.().catch(() => {});
+    if (e?.code === 'PDF_WORKER_UNAVAILABLE') throw e;
+
+    const message = String(e?.message || 'Unknown PDF error');
+    const missingRuntime = /Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|dlopen|\bworker\b/i.test(message);
+    const err = new Error(missingRuntime
+      ? 'PDF processing could not load a required runtime dependency. Check that pdfjs-dist, its legacy worker, and @napi-rs/canvas are installed and included in the deployment.'
+      : `PDF could not be opened: ${message}`);
+    err.status = missingRuntime ? 503 : 400;
+    err.code = missingRuntime ? 'PDF_RUNTIME_UNAVAILABLE' : 'PDF_PARSE_FAILED';
     throw err;
   }
 }

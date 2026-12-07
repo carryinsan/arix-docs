@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { access } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import {
@@ -38,6 +40,32 @@ function mockReqRes({ method = 'GET', url = '/api/v1/health', headers = {}, body
     getHeaders: () => resHeaders,
     getJson: () => (resBody ? JSON.parse(resBody) : null)
   };
+}
+
+function makeMinimalPdf(text = 'ARIX PDF WORKER TEST') {
+  const safeText = String(text).replace(/([\\()])/g, '\\$1');
+  const stream = `BT /F1 18 Tf 40 150 Td (${safeText}) Tj ET\n`;
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
+    '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+    `5 0 obj\n<< /Length ${Buffer.byteLength(stream, 'binary')} >>\nstream\n${stream}endstream\nendobj\n`
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const object of objects) {
+    offsets.push(Buffer.byteLength(pdf, 'binary'));
+    pdf += object;
+  }
+  const xrefOffset = Buffer.byteLength(pdf, 'binary');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) {
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf, 'binary');
 }
 
 test('Upstash Redis is pre-configured with hardcoded credentials', () => {
@@ -122,6 +150,34 @@ test('signature detector recognises common binary formats', () => {
   assert.equal(detectSignature(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])).type, 'png');
   assert.equal(detectSignature(Buffer.from([0xff, 0xd8, 0xff, 0xd9])).type, 'jpeg');
   assert.equal(detectSignature(Buffer.from('PK\x03\x04', 'binary')).type, 'zip');
+});
+
+test('PDF.js legacy worker is resolvable from the installed package', async () => {
+  const workerUrl = import.meta.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
+  await access(fileURLToPath(workerUrl));
+});
+
+test('PDF reader, renderer, layout and table processors share the worker-backed runtime', async () => {
+  const bytes = makeMinimalPdf();
+  const input = { filename: 'worker-regression.pdf', bytes };
+
+  const [read, rendered, layout, tables] = await Promise.all([
+    executeTool('pdf-reader', input),
+    executeTool('pdf-page-renderer', input, { scale: 1 }),
+    executeTool('document-layout-analyzer', input),
+    executeTool('table-extractor', input)
+  ]);
+
+  assert.equal(read.pageCount, 1);
+  assert.match(read.text, /ARIX PDF WORKER TEST/);
+  assert.equal(rendered.mimeType, 'image/png');
+  assert.deepEqual(
+    Buffer.from(rendered.dataBase64, 'base64').subarray(0, 8),
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  );
+  assert.equal(layout.documentType, 'pdf');
+  assert.equal(layout.pages.length, 1);
+  assert.ok(Array.isArray(tables.tables));
 });
 
 test('PNG metadata reader returns dimensions from IHDR', () => {

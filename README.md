@@ -35,7 +35,8 @@ All 21 document capabilities are implemented as executable processors exposed th
 1. Push the contents of this archive directly to the root of a GitHub repository (or deploy directly to Vercel).
 2. In Vercel, import the repository with default settings (`vercel.json` sets `"outputDirectory": "public"` so only `public/index.html` is served statically and `src/` is never publicly accessible).
 3. Upstash Redis credentials are pre-configured in `src/redis.js` and can optionally be overridden via Vercel Environment Variables (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`).
-4. Deploy. The homepage is the playground and developer console.
+4. The Vercel function configuration explicitly includes the PDF.js legacy worker. The PDF runtime also resolves the worker from the installed `pdfjs-dist` package at startup; do not remove the `includeFiles` setting or mix PDF.js and worker versions.
+5. Deploy. The homepage is the playground and developer console.
 
 ## Run locally
 
@@ -46,12 +47,14 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Run tests and syntax checks:
+Open `http://localhost:3000`. Run tests and syntax/deployment-asset checks:
 
 ```bash
 npm test
 npm run check
 ```
+
+`npm run check` verifies that PDF.js, its matching legacy worker file, and native canvas are present. The PDF reader, page renderer, PDF-to-image OCR path, document layout analyzer, and PDF table extractor all use the same worker-configured PDF runtime.
 
 ## API overview
 
