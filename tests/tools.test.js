@@ -8,7 +8,7 @@ import {
   executeTool, TOOL_CATALOG, markdownStructure, parseEml
 } from '../src/tools.js';
 import { redisConfigured } from '../src/redis.js';
-import apiHandler from '../api/[...path].js';
+import apiHandler from '../api/index.js';
 
 function mockReqRes({ method = 'GET', url = '/api/v1/health', headers = {}, body = null, query = undefined } = {}) {
   const payload = body === null ? Buffer.alloc(0) : Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));

@@ -11,7 +11,7 @@
     "dev": "node local-dev.js",
     "start": "node local-dev.js",
     "test": "node --test",
-    "check": "node --check api/[...path].js && node --check src/tools.js && node --check src/redis.js && node --check local-dev.js"
+    "check": "node --check api/index.js && node --check src/tools.js && node --check src/redis.js && node --check local-dev.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",

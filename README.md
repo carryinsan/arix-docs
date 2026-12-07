@@ -1,6 +1,6 @@
 # Arix-Doc
 
-**Arix-Doc** is an AI-first document processing service for applications and agents. It is designed as a standalone Vercel project with one serverless API function (`api/[...path].js`), a static developer/playground frontend (`public/index.html`), no third-party AI API keys, and pre-configured Upstash Redis for developer identity, API-key verification, quotas and real usage metrics.
+**Arix-Doc** is an AI-first document processing service for applications and agents. It is designed as a standalone Vercel project with one serverless API function (`api/index.js`), a static developer/playground frontend (`public/index.html`), no third-party AI API keys, and pre-configured Upstash Redis for developer identity, API-key verification, quotas and real usage metrics.
 
 ## Included processors
 
@@ -67,7 +67,7 @@ npm run check
 
 ## Files
 
-- `api/[...path].js` — single Vercel API router and developer endpoints.
+- `api/index.js` — single Vercel API router and developer endpoints.
 - `src/tools.js` — 21 document processors and parsers.
 - `src/redis.js` — Upstash REST JSON client with pre-configured credentials and timeout handling.
 - `public/index.html` — static playground, API-key console, usage view and API reference.

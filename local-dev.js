@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import apiHandler from './api/[...path].js';
+import apiHandler from './api/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, 'public');
@@ -34,7 +34,9 @@ const server = http.createServer(async (req, res) => {
 
     let requested;
     try {
-      requested = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+      if (url.pathname === '/') requested = '/index.html';
+      else if (url.pathname === '/favicon.ico') requested = '/favicon.svg';
+      else requested = decodeURIComponent(url.pathname);
     } catch {
       res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', ...securityHeaders });
       return res.end('Bad request');
