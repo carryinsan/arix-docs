@@ -639,7 +639,9 @@ async function loadPdfRuntime() {
       // Import once here as a preflight. PDF.js reuses the module cache when it
       // initialises its fake worker, so missing/transitively broken worker code
       // fails during runtime setup rather than halfway through document work.
-      await import(workerUrl);
+      // Keep this dependency specifier literal so Vercel's Node File Trace
+      // can package the worker module rather than discovering it only at runtime.
+      await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
       pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
       return pdfjs;
@@ -742,7 +744,17 @@ async function renderPdfPage(buf, opts = {}) {
     ensure(pageNumber <= doc.numPages, `Page ${pageNumber} does not exist; document has ${doc.numPages} pages`);
     const page = await doc.getPage(pageNumber);
     try {
-      const { createCanvas } = await import('@napi-rs/canvas');
+      let canvasModule;
+      try {
+        canvasModule = await import('@napi-rs/canvas');
+      } catch (error) {
+        const wrapped = new Error(`PDF renderer could not load its native canvas runtime: ${safeRuntimeMessage(error)}`);
+        wrapped.status = 503;
+        wrapped.code = 'PDF_CANVAS_UNAVAILABLE';
+        throw wrapped;
+      }
+      const { createCanvas } = canvasModule;
+      ensure(typeof createCanvas === 'function', 'The native canvas runtime is missing createCanvas()', 503, 'PDF_CANVAS_UNAVAILABLE');
       const viewport = page.getViewport({ scale });
       const width = Math.ceil(viewport.width);
       const height = Math.ceil(viewport.height);
@@ -750,10 +762,11 @@ async function renderPdfPage(buf, opts = {}) {
       ensure(width * height <= 24_000_000, 'Rendered page exceeds the pixel safety limit', 413, 'RENDER_TOO_LARGE');
       const canvas = createCanvas(width, height);
       const context = canvas.getContext('2d');
+      ensure(context, 'The native canvas runtime could not create a 2D rendering context', 503, 'PDF_CANVAS_UNAVAILABLE');
       await page.render({ canvasContext: context, viewport, canvas }).promise;
       const image = canvas.toBuffer('image/png');
       ensure(
-        image.length <= 2_800_000,
+        image.length <= 2_700_000,
         'Rendered PNG is too large for a serverless JSON response. Retry with a lower scale.',
         413,
         'RENDER_OUTPUT_TOO_LARGE'
@@ -762,9 +775,23 @@ async function renderPdfPage(buf, opts = {}) {
     } finally {
       await page.cleanup();
     }
+  } catch (error) {
+    if (error?.status || error?.code) throw error;
+    const wrapped = new Error(`PDF page rendering failed: ${safeRuntimeMessage(error)}`);
+    wrapped.status = 422;
+    wrapped.code = 'PDF_RENDER_FAILED';
+    throw wrapped;
   } finally {
     await doc.destroy().catch(() => {});
   }
+}
+
+function safeRuntimeMessage(error) {
+  let message = String(error?.message || error || 'Unknown runtime error').slice(0, 500);
+  message = message
+    .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s"']+/gi, '$1[redacted]')
+    .replace(/((?:api[_-]?key|token|password|secret)\s*[:=]\s*)[^\s,;"']+/gi, '$1[redacted]');
+  return message;
 }
 
 async function runOcr(buf, opts = {}) {
@@ -778,18 +805,26 @@ async function runOcr(buf, opts = {}) {
     });
     imageBytes = Buffer.from(rendered.dataBase64, 'base64');
   }
-  ensure(['png', 'jpeg', 'gif', 'webp', 'bmp', 'tiff'].includes(detectSignature(imageBytes).type), 'OCR accepts PNG, JPEG, TIFF, BMP, GIF, WebP or a PDF page');
+  const imageType = detectSignature(imageBytes).type;
+  ensure(
+    ['png', 'jpeg', 'gif', 'webp', 'bmp', 'tiff'].includes(imageType),
+    `OCR accepts PNG, JPEG, TIFF, BMP, GIF, WebP or a PDF page; received ${detected.type || 'unknown'} input`,
+    415,
+    'OCR_UNSUPPORTED_FILE'
+  );
+
   const cachePath = '/tmp/arix-doc-tess';
   await fs.mkdir(cachePath, { recursive: true }).catch(() => {});
-  const { createWorker } = await import('tesseract.js');
   const lang = String(opts.language || 'eng').replace(/[^a-z_+]/gi, '').slice(0, 30) || 'eng';
-  const worker = await createWorker(lang, 1, {
-    langPath: process.env.TESSERACT_LANG_PATH || 'https://tessdata.projectnaptha.com/4.0.0',
-    cachePath,
-    gzip: true,
-    logger: () => {}
-  });
+  let worker;
   try {
+    const { createWorker } = await import('tesseract.js');
+    worker = await createWorker(lang, 1, {
+      langPath: process.env.TESSERACT_LANG_PATH || 'https://tessdata.projectnaptha.com/4.0.0',
+      cachePath,
+      gzip: true,
+      logger: () => {}
+    });
     const result = await worker.recognize(imageBytes);
     return {
       text: result.data.text,
@@ -798,8 +833,18 @@ async function runOcr(buf, opts = {}) {
       words: result.data.words?.length || 0,
       lines: result.data.lines?.length || 0
     };
+  } catch (error) {
+    if (error?.status || error?.code) throw error;
+    const message = safeRuntimeMessage(error);
+    const languageUnavailable = /fetch|network|download|traineddata|language data|http\s*(?:4|5)\d\d/i.test(message);
+    const wrapped = new Error(languageUnavailable
+      ? `OCR could not load the requested language data (${lang}). Check outbound access to the configured Tesseract language-data URL: ${message}`
+      : `OCR processing failed: ${message}`);
+    wrapped.status = 503;
+    wrapped.code = languageUnavailable ? 'OCR_LANGUAGE_DATA_UNAVAILABLE' : 'OCR_RUNTIME_FAILED';
+    throw wrapped;
   } finally {
-    await worker.terminate().catch(() => {});
+    await worker?.terminate?.().catch(() => {});
   }
 }
 
@@ -1184,11 +1229,17 @@ async function executeTool(tool, input = {}, options = {}) {
     case 'csv-reader':
       return parseCsv(inputText(safeInput), safeOptions.delimiter);
     case 'json-reader': {
-      const raw = inputText(safeInput);
+      const detected = await detectFileType(buf);
+      if (detected.type === 'zip' || detected.container === 'zip' || ['pdf', 'png', 'jpeg', 'gif', 'webp', 'bmp', 'tiff', 'gzip', 'tar'].includes(detected.type)) {
+        const label = ({ docx: 'DOCX', xlsx: 'XLSX', pptx: 'PPTX', epub: 'EPUB', zip: 'ZIP archive' })[detected.type] || detected.type.toUpperCase();
+        ensure(false, `JSON Reader received a ${label} file (${meta.filename}), not a JSON document. Choose a .json file, or use the matching document/archive processor.`, 415, 'INPUT_NOT_JSON');
+      }
+      const raw = inputText(safeInput).replace(/^\uFEFF/, '');
+      ensure(raw.trim().length > 0, 'JSON input is empty. Provide JSON text or upload a .json file.', 400, 'EMPTY_JSON_INPUT');
       let data;
       try { data = JSON.parse(raw); }
       catch (e) {
-        const err = new Error(`Invalid JSON: ${e.message}`);
+        const err = new Error(`Invalid JSON syntax: ${e.message}. Check quotes, commas, brackets and escape characters.`);
         err.status = 400;
         err.code = 'INVALID_JSON';
         throw err;

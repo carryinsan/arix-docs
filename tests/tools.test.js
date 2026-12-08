@@ -199,16 +199,55 @@ test('archive extractor handles standalone GZIP files cleanly', async () => {
   assert.equal(Buffer.from(res.files[0].dataBase64, 'base64').toString('utf8'), 'hello gzip world');
 });
 
-test('JSON reader rejects invalid JSON and parses valid JSON through the public executor', async () => {
-  const valid = await executeTool('json-reader', { text: '{"a":1}' });
+test('JSON reader parses plain JSON, tolerates a BOM and rejects malformed JSON clearly', async () => {
+  const valid = await executeTool('json-reader', { text: '\uFEFF{"a":1}' });
   assert.equal(valid.data.a, 1);
-  await assert.rejects(() => executeTool('json-reader', { text: '{bad}' }), /Invalid JSON/);
+  await assert.rejects(
+    () => executeTool('json-reader', { text: '{bad}' }),
+    error => error.code === 'INVALID_JSON' && /Invalid JSON syntax/.test(error.message)
+  );
+});
+
+test('JSON reader detects ZIP containers before trying to parse them as JSON', async () => {
+  const zipBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00]);
+  await assert.rejects(
+    () => executeTool('json-reader', { filename: 'report.docx', bytes: zipBytes }),
+    error => error.code === 'INPUT_NOT_JSON' && error.status === 415 && /ZIP archive|DOCX/.test(error.message)
+  );
+});
+
+test('OCR rejects unsupported container files with an input-specific error', async () => {
+  const zipBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00]);
+  await assert.rejects(
+    () => executeTool('ocr-engine', { filename: 'archive.zip', bytes: zipBytes }),
+    error => error.code === 'OCR_UNSUPPORTED_FILE' && error.status === 415
+  );
 });
 
 test('checksum tool calculates real SHA-256 digests', async () => {
   const content = Buffer.from('arix-doc-test');
   const result = await executeTool('checksum-generator', { bytes: content }, { algorithm: 'sha256' });
   assert.equal(result.checksum, crypto.createHash('sha256').update(content).digest('hex'));
+});
+
+test('PDF renderer and PDF-to-OCR failures return specific API diagnostics instead of a generic 500', async () => {
+  const brokenPdf = Buffer.from('%PDF-1.4\nintentionally-invalid');
+  for (const tool of ['pdf-page-renderer', 'ocr-engine']) {
+    const call = mockReqRes({
+      method: 'POST',
+      url: '/api/v1/playground',
+      body: {
+        tool,
+        input: { filename: 'diagnostic-test.pdf', dataBase64: brokenPdf.toString('base64') }
+      }
+    });
+    await apiHandler(call.req, call.res);
+    const response = call.getJson();
+    assert.equal(response.ok, false);
+    assert.ok(response.error.code);
+    assert.ok(response.error.requestId);
+    assert.notEqual(response.error.message, 'The document operation failed. Check the service logs for details.');
+  }
 });
 
 test('API handler resolves routes without req.query, handles playground, and rejects malformed JSON bodies', async () => {
@@ -243,4 +282,20 @@ test('API handler resolves routes without req.query, handles playground, and rej
   await apiHandler(badOpts.req, badOpts.res);
   assert.equal(badOpts.getStatus(), 400);
   assert.equal(badOpts.getJson().error.code, 'INVALID_OPTIONS');
+
+  const zipAsJson = mockReqRes({
+    method: 'POST',
+    url: '/api/v1/playground',
+    body: {
+      tool: 'json-reader',
+      input: {
+        filename: 'report.docx',
+        dataBase64: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00]).toString('base64')
+      }
+    }
+  });
+  await apiHandler(zipAsJson.req, zipAsJson.res);
+  assert.equal(zipAsJson.getStatus(), 415);
+  assert.equal(zipAsJson.getJson().error.code, 'INPUT_NOT_JSON');
+  assert.ok(zipAsJson.getJson().error.requestId);
 });

@@ -613,21 +613,30 @@ async function route(req, res) {
   return json(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Route not found.' } });
 }
 
+function publicErrorMessage(error) {
+  let message = String(error?.message || error || 'Unexpected processor failure').slice(0, 900);
+  return message
+    .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s"']+/gi, '$1[redacted]')
+    .replace(/((?:api[_-]?key|token|password|secret)\s*[:=]\s*)[^\s,;"']+/gi, '$1[redacted]');
+}
+
 export default async function handler(req, res) {
+  const requestId = randomId(8);
   try {
     await route(req, res);
   } catch (error) {
     const status = Number(error?.status) || 500;
-    if (status >= 500) console.error('[arix-doc]', error?.code || 'INTERNAL_ERROR', error?.message);
+    const code = typeof error?.code === 'string' && error.code
+      ? error.code
+      : status >= 500 ? 'PROCESSOR_RUNTIME_ERROR' : 'REQUEST_FAILED';
+    const message = publicErrorMessage(error);
+    if (status >= 500) {
+      console.error('[arix-doc]', JSON.stringify({ requestId, code, message, stack: error?.stack || null }));
+    }
     if (res.headersSent) return res.end();
     json(res, status, {
       ok: false,
-      error: {
-        code: error?.code || 'INTERNAL_ERROR',
-        message: status >= 500 && !error?.code
-          ? 'The document operation failed. Check the service logs for details.'
-          : (error?.message || 'Unexpected error')
-      }
+      error: { code, message, requestId }
     });
   }
 }
