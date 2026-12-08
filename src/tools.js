@@ -732,7 +732,7 @@ async function readPdf(buf, opts = {}) {
     } catch { /* document metadata is optional */ }
     return { pageCount: pages.length, pages, text: pages.map(p => p.text).join('\n\n'), metadata };
   } finally {
-    await doc.destroy().catch(() => {});
+    await doc.loadingTask.destroy().catch(() => {});
   }
 }
 
@@ -782,7 +782,7 @@ async function renderPdfPage(buf, opts = {}) {
     wrapped.code = 'PDF_RENDER_FAILED';
     throw wrapped;
   } finally {
-    await doc.destroy().catch(() => {});
+    await doc.loadingTask.destroy().catch(() => {});
   }
 }
 
